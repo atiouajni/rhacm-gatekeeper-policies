@@ -1,0 +1,56 @@
+---
+# Exemple 1: NetworkPolicy par défaut PROTÉGÉE
+# Cette NetworkPolicy a le label protected: "true"
+# Elle NE PEUT PAS être modifiée ou supprimée
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: default
+  labels:
+    protected: "true"
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+  - Egress
+
+---
+# Exemple 2: Tenter de modifier la NetworkPolicy protégée (SERA REJETÉ)
+# Si vous essayez d'appliquer cette modification, Gatekeeper la bloquera
+# apiVersion: networking.k8s.io/v1
+# kind: NetworkPolicy
+# metadata:
+#   name: default-deny-all
+#   namespace: default
+#   labels:
+#     protected: "true"
+# spec:
+#   podSelector: {}
+#   policyTypes:
+#   - Ingress
+#   # ❌ Modification du spec sera REJETÉE
+
+---
+# Exemple 3: Nouvelle NetworkPolicy NON protégée
+# Celle-ci PEUT être créée, modifiée et supprimée librement
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-nginx
+  namespace: default
+  # Pas de label "protected" = peut être modifiée
+spec:
+  podSelector:
+    matchLabels:
+      app: nginx
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: frontend
+    ports:
+    - protocol: TCP
+      port: 80

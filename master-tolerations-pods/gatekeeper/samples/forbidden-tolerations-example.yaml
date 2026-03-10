@@ -1,0 +1,56 @@
+---
+# Exemple: Pod qui sera REJETÉ car il utilise une toleration interdite
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-with-forbidden-toleration
+  namespace: default
+spec:
+  tolerations:
+  - key: "node-role.kubernetes.io/master"  # ❌ INTERDIT
+    operator: "Exists"
+    effect: "NoSchedule"
+  containers:
+  - name: nginx
+    image: registry.access.redhat.com/ubi9/ubi-minimal
+    command: ["sleep", "3600"]
+---
+# Exemple: Deployment qui sera REJETÉ
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deployment-with-forbidden-toleration
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: test
+  template:
+    metadata:
+      labels:
+        app: test
+    spec:
+      tolerations:
+      - key: "node-role.kubernetes.io/control-plane"  # ❌ INTERDIT
+        operator: "Exists"
+      containers:
+      - name: app
+        image: registry.access.redhat.com/ubi9/ubi-minimal
+        command: ["sleep", "infinity"]
+---
+# Exemple: Pod VALIDE avec toleration autorisée
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-with-allowed-toleration
+  namespace: default
+spec:
+  tolerations:
+  - key: "node.kubernetes.io/disk-pressure"  # ✅ AUTORISÉ
+    operator: "Exists"
+    effect: "NoSchedule"
+  containers:
+  - name: nginx
+    image: registry.access.redhat.com/ubi9/ubi-minimal
+    command: ["sleep", "3600"]

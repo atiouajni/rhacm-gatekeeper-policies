@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  namespace: ""
+spec:
+  tolerations:
+    - key: node-role.kubernetes.io/master

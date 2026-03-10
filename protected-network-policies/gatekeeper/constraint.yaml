@@ -1,0 +1,14 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sProtectedNetworkPolicies
+metadata:
+  name: protected-networkpolicies
+spec:
+  enforcementAction: deny
+  match:
+    kinds:
+      - apiGroups: ["networking.k8s.io"]
+        kinds: ["NetworkPolicy"]
+    # Ne pas exclure de namespaces - la protection s'applique partout
+  parameters:
+    protectedLabel: "protected"
+    protectedValue: "true"

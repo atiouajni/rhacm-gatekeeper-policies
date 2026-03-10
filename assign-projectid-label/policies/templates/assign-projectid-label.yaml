@@ -1,0 +1,30 @@
+apiVersion: policy.open-cluster-management.io/v1
+kind: ConfigurationPolicy
+metadata:
+  name: policy-assign-projectid-gatekeeper
+spec:
+  remediationAction: enforce
+  severity: medium
+  object-templates-raw: |
+    {{- range (lookup "v1" "Namespace" "" "").items }}
+    {{- if .metadata.labels.projectId }}
+    - complianceType: musthave
+      objectDefinition:
+        apiVersion: mutations.gatekeeper.sh/v1
+        kind: AssignMetadata
+        metadata:
+          name: assign-projectid-{{ .metadata.name }}
+        spec:
+          match:
+            scope: Namespaced
+            namespaces:
+              - {{ .metadata.name }}
+            kinds:
+              - apiGroups: [""]
+                kinds: ["Pod"]
+          location: "metadata.labels.projectId"
+          parameters:
+            assign:
+              value: "{{ .metadata.labels.projectId }}"
+    {{- end }}
+    {{- end }}

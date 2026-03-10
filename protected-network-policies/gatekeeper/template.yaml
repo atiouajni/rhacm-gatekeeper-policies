@@ -1,0 +1,99 @@
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8sprotectednetworkpolicies
+  annotations:
+    metadata.gatekeeper.sh/title: "Protected NetworkPolicies"
+    metadata.gatekeeper.sh/version: 1.0.0
+    description: >-
+      Empêche la modification ou suppression des NetworkPolicies marquées comme protégées.
+      Les NetworkPolicies avec le label 'protected: true' ne peuvent pas être modifiées.
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sProtectedNetworkPolicies
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            protectedLabel:
+              description: "Label qui marque une NetworkPolicy comme protégée"
+              type: string
+              default: "protected"
+            protectedValue:
+              description: "Valeur du label de protection"
+              type: string
+              default: "true"
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8sprotectednetworkpolicies
+
+        # Violation si on essaie de modifier une NetworkPolicy protégée
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "NetworkPolicy"
+          input.review.operation == "UPDATE"
+
+          # Récupérer la NetworkPolicy en cours de modification
+          np := input.review.object
+
+          # Récupérer le label de protection depuis les paramètres ou utiliser le défaut
+          protected_label := object.get(input.parameters, "protectedLabel", "protected")
+          protected_value := object.get(input.parameters, "protectedValue", "true")
+
+          # Vérifier si la NetworkPolicy a le label de protection
+          np.metadata.labels[protected_label] == protected_value
+
+          msg := sprintf(
+            "NetworkPolicy <%v> dans le namespace <%v> est protégée et ne peut pas être modifiée. Le label '%v=%v' indique qu'il s'agit d'une politique par défaut.",
+            [np.metadata.name, np.metadata.namespace, protected_label, protected_value]
+          )
+        }
+
+        # Violation si on essaie de supprimer le label de protection
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "NetworkPolicy"
+          input.review.operation == "UPDATE"
+
+          # Récupérer les labels avant et après
+          old_labels := object.get(input.review.oldObject.metadata, "labels", {})
+          new_labels := object.get(input.review.object.metadata, "labels", {})
+
+          protected_label := object.get(input.parameters, "protectedLabel", "protected")
+          protected_value := object.get(input.parameters, "protectedValue", "true")
+
+          # L'ancien objet avait le label de protection
+          old_labels[protected_label] == protected_value
+
+          # Le nouveau objet n'a plus le label (supprimé ou modifié)
+          not new_labels[protected_label] == protected_value
+
+          msg := sprintf(
+            "Impossible de retirer le label de protection '%v=%v' de la NetworkPolicy <%v> dans le namespace <%v>.",
+            [protected_label, protected_value, input.review.object.metadata.name, input.review.object.metadata.namespace]
+          )
+        }
+
+        # Violation si on crée une NetworkPolicy avec le même nom qu'une protégée
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "NetworkPolicy"
+          input.review.operation == "CREATE"
+
+          # Récupérer la nouvelle NetworkPolicy
+          new_np := input.review.object
+
+          # Chercher dans le cache si une NetworkPolicy protégée existe avec ce nom
+          existing_np := data.inventory.namespace[new_np.metadata.namespace]["networking.k8s.io/v1"].NetworkPolicy[new_np.metadata.name]
+
+          protected_label := object.get(input.parameters, "protectedLabel", "protected")
+          protected_value := object.get(input.parameters, "protectedValue", "true")
+
+          # La NetworkPolicy existante est protégée
+          existing_np.metadata.labels[protected_label] == protected_value
+
+          msg := sprintf(
+            "Impossible de créer une NetworkPolicy avec le nom <%v> dans le namespace <%v>. Une NetworkPolicy protégée existe déjà avec ce nom.",
+            [new_np.metadata.name, new_np.metadata.namespace]
+          )
+        }

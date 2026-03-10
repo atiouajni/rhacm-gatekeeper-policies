@@ -1,0 +1,29 @@
+# Test Cross-Resource: Deployment avec 3 replicas + PDB avec minAvailable=3
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: myapp
+spec:
+  replicas: 3  # ERREUR: minAvailable == replicas (3)
+  selector:
+    matchLabels:
+      app: myapp
+  template:
+    metadata:
+      labels:
+        app: myapp
+    spec:
+      containers:
+      - name: nginx
+        image: registry.access.redhat.com/ubi9/ubi-minimal
+        command: ["sleep", "3600"]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: myapp-pdb-bad
+spec:
+  minAvailable: 3 
+  selector:
+    matchLabels:
+      app: myapp

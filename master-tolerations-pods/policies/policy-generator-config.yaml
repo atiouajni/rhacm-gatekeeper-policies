@@ -1,0 +1,20 @@
+apiVersion: policy.open-cluster-management.io/v1
+kind: PolicyGenerator
+metadata:
+  name: governance-policies
+placementBindingDefaults:
+  name: governance-policies-binding
+policyDefaults:
+  namespace: acm-policies
+  complianceType: mustnothave
+  namespaceSelector:
+    include:
+      - "*"
+  placement:
+    placementPath: placement/placement-all-openshift.yaml
+
+policies:
+  # Policy 1: No Master Tolerations
+  - name: policy-no-master-tolerations
+    manifests:
+      - path: templates/master-tolerations-pods.yaml

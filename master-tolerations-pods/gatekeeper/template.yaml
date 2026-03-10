@@ -1,0 +1,53 @@
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8sforbiddentolerations
+  annotations:
+    metadata.gatekeeper.sh/title: "Forbidden Tolerations"
+    metadata.gatekeeper.sh/version: 1.0.0
+    description: >-
+      Interdit une liste de tolerations spécifiques sur les Pods et workloads.
+      Permet de bloquer des clés de toleration spécifiques.
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sForbiddenTolerations
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            forbiddenKeys:
+              description: "Liste des clés de toleration interdites"
+              type: array
+              items:
+                type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8sforbiddentolerations
+
+        # Violation pour les Pods directs
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Pod"
+          forbidden_keys := input.parameters.forbiddenKeys
+          toleration := input.review.object.spec.tolerations[_]
+          forbidden_key := forbidden_keys[_]
+          toleration.key == forbidden_key
+          msg := sprintf("Toleration avec la clé '%v' est interdite sur les Pods.", [toleration.key])
+        }
+
+        # Violation pour les workloads (Deployment, StatefulSet, DaemonSet, Job, CronJob)
+        violation[{"msg": msg}] {
+          has_pod_template(input.review.object)
+          forbidden_keys := input.parameters.forbiddenKeys
+          toleration := input.review.object.spec.template.spec.tolerations[_]
+          forbidden_key := forbidden_keys[_]
+          toleration.key == forbidden_key
+          msg := sprintf("Toleration avec la clé '%v' est interdite dans le pod template.", [toleration.key])
+        }
+
+        # Helper pour vérifier si la ressource a un pod template
+        has_pod_template(obj) {
+          obj.spec.template.spec
+        }

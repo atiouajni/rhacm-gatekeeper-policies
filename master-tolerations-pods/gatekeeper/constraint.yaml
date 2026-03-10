@@ -1,0 +1,27 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sForbiddenTolerations
+metadata:
+  name: forbidden-tolerations
+spec:
+  enforcementAction: deny
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+      - apiGroups: ["apps"]
+        kinds: ["Deployment", "StatefulSet", "DaemonSet"]
+      - apiGroups: ["batch"]
+        kinds: ["Job", "CronJob"]
+    excludedNamespaces:
+      - kube-system
+      - kube-public
+      - kube-node-lease
+      - openshift-*
+  parameters:
+    forbiddenKeys:
+      - "node-role.kubernetes.io/master"
+      - "node-role.kubernetes.io/control-plane"
+      - "node.kubernetes.io/etcd"
+      # Ajoutez d'autres clés interdites ici
+      # - "custom-taint"
+      # - "restricted-node"
